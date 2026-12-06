@@ -21,14 +21,14 @@ jobs:
                 vtherm_api: ["latest", "0.7.0"]
         steps:
             - name: Check out repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             # Home Assistant 2026.11 (the minimum in hacs.json) requires Python
             # >= 3.14.2, and so does pytest-homeassistant; "3.14" resolves to the
             # latest 3.14.x. On 3.13 the resolver silently falls back to an
             # older core.
             - name: Set up Python
-              uses: actions/setup-python@v5
+              uses: actions/setup-python@v7
               with:
                   python-version: "3.14"
 
@@ -50,10 +50,10 @@ jobs:
         name: Lint (black, pylint)
         steps:
             - name: Check out repository
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Set up Python
-              uses: actions/setup-python@v5
+              uses: actions/setup-python@v7
               with:
                   python-version: "3.14"
 
