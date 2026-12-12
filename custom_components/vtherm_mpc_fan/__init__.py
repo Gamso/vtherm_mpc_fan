@@ -19,6 +19,7 @@ from homeassistant.const import Platform
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.loader import async_get_loaded_integration
 
 from .log import get_logger, write_event_log
 from .const import (
@@ -31,6 +32,7 @@ from .const import (
     PROFILE_HVAC_MODES,
     VTHERM_DOMAIN,
 )
+from .dashboard import async_setup_dashboard, register_ui_plugin, unregister_ui_plugin
 from .factory import MpcFanManagerFactory
 from .manager import FanOverride
 from .registry import clear_registry, domain_data, managers
@@ -81,9 +83,19 @@ def _register_factory(hass: HomeAssistant) -> bool:
     factory = MpcFanManagerFactory(hass)
     if api.get_feature_manager(factory.name) is None:
         api.register_feature_manager(factory)
+    register_ui_plugin(api, _integration_version(hass))
 
     data[DATA_FACTORY_REGISTERED] = True
     return True
+
+
+def _integration_version(hass: HomeAssistant) -> str:
+    """Return the manifest version, which makes the browser reload the UI module after an update."""
+    try:
+        return str(async_get_loaded_integration(hass, DOMAIN).version or "0")
+    except Exception:  # pylint: disable=broad-exception-caught
+        # A test double of hass has no integration cache; the version only busts the browser cache.
+        return "0"
 
 
 def _unregister_factory(hass: HomeAssistant) -> None:
@@ -97,6 +109,7 @@ def _unregister_factory(hass: HomeAssistant) -> None:
     api = VThermAPI.get_vtherm_api(hass)
     if api is not None:
         api.unregister_feature_manager(FEATURE_MANAGER_MPC_FAN)
+        unregister_ui_plugin(api)
     domain_data(hass)[DATA_FACTORY_REGISTERED] = False
 
 
@@ -232,6 +245,7 @@ def _register_services(hass: HomeAssistant) -> None:
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up vtherm_mpc_fan from YAML."""
     del config
+    await async_setup_dashboard(hass)
     _register_factory(hass)
     return True
 
@@ -294,7 +308,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = domain_data(hass)
     data.pop(entry.entry_id, None)
 
-    remaining = [key for key in data if not key.startswith(("factory_", "managers", "add_entities", "entities", "stores"))]
+    remaining = [key for key in data if not key.startswith(("factory_", "dashboard_", "managers", "add_entities", "entities", "stores"))]
     if not remaining:
         _unregister_factory(hass)
         for service in (

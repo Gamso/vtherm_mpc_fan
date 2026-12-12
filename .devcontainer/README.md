@@ -18,6 +18,7 @@ Starting Home Assistant (`./container start`) builds this automatically:
 | Piece | What it is |
 | --- | --- |
 | `versatile_thermostat` | Cloned from upstream into `config/custom_components` by `scripts/install_vtherm.sh`, with its own requirements installed. Override the ref with `VTHERM_REF=... ./scripts/install_vtherm.sh`. |
+| `vtherm_dashboard` | The [Versatile Thermostat dashboard](https://github.com/bontiv/vtherm_dashboard), installed from its release archive into `config/custom_components` by `scripts/install_vtherm_dashboard.sh` (pick a release with `DASHBOARD_TAG=v0.4.0`). It shows this plugin's widgets on the thermostat's overview. It needs VTherm >= 10.6.6: refresh an older checkout with `scripts/install_vtherm.sh`. |
 | `climate.mock_ac` | A fake air conditioner exposing five manual fan speeds (`silent`, `low`, `medium`, `high`, `turbo`) plus `auto`. |
 | `sensor.room_temp` | The simulated room, advanced every 30 s by the thermal model in `configuration.yaml`. |
 | `sensor.outdoor_temp` | What the room leaks towards. Default 32 °C. |
@@ -34,7 +35,9 @@ through Home Assistant's config-entry API once the container has started:
   with VTherm's own auto-fan **off** (this plugin owns the fan; VTherm's auto-fan
   would fight it for the actuator);
 - this plugin, attached to that VTherm, with the ladder set explicitly to
-  `silent, low, medium, high, turbo`.
+  `silent, low, medium, high, turbo`;
+- the dashboard's single entry, when the dashboard is installed (its config flow
+  only asks for a confirmation).
 
 Set `climate.mock_room` to `cool` at 22 °C and it starts controlling.
 

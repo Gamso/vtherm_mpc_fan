@@ -41,6 +41,7 @@ A Model Predictive Control (MPC) fan-speed controller for [Versatile Thermostat]
     - [The `mpc_fan` attribute of the VTherm](#the-mpc_fan-attribute-of-the-vtherm)
     - [Learning Sensors](#learning-sensors)
     - [Learning Profile Numbers](#learning-profile-numbers)
+  - [Versatile Thermostat dashboard](#versatile-thermostat-dashboard)
   - [Services](#services)
     - [`vtherm_mpc_fan.reset_learning`](#vtherm_mpc_fanreset_learning)
     - [`vtherm_mpc_fan.set_effective_slope`](#vtherm_mpc_fanset_effective_slope)
@@ -121,7 +122,7 @@ Alternatively, click the button below to open this repository directly in HACS:
 
 - The plugin only uses the `vtherm_api` surface of **0.4.0** (the feature-manager factory registry, `regulated_target_temperature`, the underlying fan modes, `get_vtherm_logger` / `write_event_log`); nothing from 0.5.0 is required. The supported (and tested) floor follows Versatile Thermostat: 10.6.2 requires `vtherm_api` 0.7.0 and Home Assistant 2026.11 is the minimum core. Older versions are likely to work, since the surface used is unchanged, but are no longer tested.
 - `vtherm_api` is **not** declared in `manifest.json`: it is installed by Versatile Thermostat (10.2–10.4 require `>=0.4.0`, 10.5 `>=0.5.0`, 10.6.1 `>=0.6.2`, 10.6.2 and later `>=0.7.0`), which is also what the official `vtherm_auto_fan_extended` plugin does. Declaring it would make Home Assistant install the API without the thermostat, and the plugin would then load but never be called — instead of reporting that Versatile Thermostat is missing.
-- The tests declare `vtherm_api>=0.7.0,<1.0` and use `pytest-homeassistant` (Home Assistant's own test package), and CI runs them against both the floor (0.7.0) and the latest release, including a check of the plugin's classes against the API's runtime-checkable Protocols.
+- The tests use `pytest-homeassistant` (Home Assistant's own test package) and declare `vtherm_api` with a lower bound Dependabot keeps at the latest release: that is the test environment, not the supported floor. CI runs them against both the latest release and the floor (0.7.0, reinstalled over it in a job of its own), including a check of the plugin's classes against the API's runtime-checkable Protocols.
 - Set the VTherm's *Auto fan mode* to `None`: VTherm's built-in auto-fan is a competing controller (see [Coexisting with other fan plugins](#coexisting-with-other-fan-plugins)).
 
 ---
@@ -421,6 +422,17 @@ Once fan modes are detected, the plugin creates one **editable** effective-slope
 These entities appear once the underlying's fan modes become known. Each shows a real learned value once the profile is measured (or seeded); before that, there is no fixed default — the field instead shows the live estimate the MPC is substituting for that speed right now (what it actually bases decisions on), so it is never blank. The `value_source` attribute says which one you're looking at: `learned` (measured: 90 min of regime in 6+ samples), `seeded` (a value you set, no measurement yet), `seeded_blended` (a value you set, already pulled by a few measurements) or `live_fallback_estimate`. `ready` says whether the profile has a value of its own, `real_samples` counts the measured samples and `measured_minutes` the regime they cover; `effective_samples`, `slope_sigma`, `reference_error` and `partial` describe how much the value can be trusted and at which comfort error it is evaluated.
 
 Click the value to edit it directly — this replaces the profile's samples with synthetic ones producing exactly the value you enter (the same effect as the `set_effective_slope` service, which remains available for automations/scripts). Real samples collected afterwards blend in and gradually refine the value; they don't reset it.
+
+---
+
+## Versatile Thermostat dashboard
+
+When the [Versatile Thermostat dashboard](https://github.com/bontiv/vtherm_dashboard) is installed, the overview of each thermostat this plugin drives shows two extra widgets (nothing to configure, and nothing to add to the dashboard itself):
+
+- **MPC Fan**: the fan speed, the decision status and its reason, the 30 min prediction and the confidence, and the last 6 hours of measured temperature and setpoint against the prediction made 30 minutes earlier, over a band showing the fan speed;
+- **MPC Fan learning**: the learned dead time per HVAC mode and the ladder of effective slopes, with where each value comes from (measured, partial, seeded, estimated).
+
+The plugin declares the widgets through `vtherm_api.register_ui_plugin` and serves them itself (`www/`, a plain JavaScript module: no build step). This needs a `vtherm_api` that offers UI plugins (newer than the 0.7.0 floor); with an older one the widgets are simply not offered. The data the dashboard does not already have (the profile ladder, the entity ids of the sensors) comes from the websocket command `vtherm_mpc_fan/dashboard`.
 
 ---
 

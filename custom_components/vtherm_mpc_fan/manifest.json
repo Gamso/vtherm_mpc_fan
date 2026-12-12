@@ -2,7 +2,9 @@
   "domain": "vtherm_mpc_fan",
   "name": "Versatile Thermostat MPC Fan",
   "after_dependencies": [
-    "versatile_thermostat"
+    "http",
+    "versatile_thermostat",
+    "websocket_api"
   ],
   "codeowners": [
     "@Gamso"

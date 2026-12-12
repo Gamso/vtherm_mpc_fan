@@ -30,6 +30,7 @@ from homeassistant.helpers.typing import ConfigType
 DOMAIN = "dev_bootstrap"
 VTHERM_DOMAIN = "versatile_thermostat"
 MPC_FAN_DOMAIN = "vtherm_mpc_fan"
+DASHBOARD_DOMAIN = "vtherm_dashboard"
 
 UNDERLYING_CLIMATE = "climate.mock_ac"
 ROOM_SENSOR = "sensor.room_temp"
@@ -175,6 +176,23 @@ async def _async_bootstrap(hass: HomeAssistant) -> None:
     _LOGGER.warning("dev_bootstrap: attached the MPC fan controller to '%s'", VTHERM_NAME)
 
 
+async def _async_ensure_dashboard(hass: HomeAssistant) -> None:
+    """Create the single entry of the VTherm dashboard, when it is installed.
+
+    Its config flow only asks for a confirmation and stores no data, so the
+    entry is the same one the UI would create.
+    """
+    if hass.config_entries.async_entries(DASHBOARD_DOMAIN):
+        return
+    try:
+        from custom_components.vtherm_dashboard.const import TITLE  # noqa: PLC0415
+    except ImportError:
+        _LOGGER.info("dev_bootstrap: the VTherm dashboard is not installed; run scripts/install_vtherm_dashboard.sh")
+        return
+    await hass.config_entries.async_add(_new_entry(DASHBOARD_DOMAIN, TITLE, {}, 1, 1))
+    _LOGGER.warning("dev_bootstrap: set up the VTherm dashboard")
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Schedule the bootstrap once Home Assistant has started.
 
@@ -187,6 +205,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _run(_event) -> None:
         try:
             await _async_bootstrap(hass)
+            await _async_ensure_dashboard(hass)
         except Exception:  # pylint: disable=broad-except
             _LOGGER.exception("dev_bootstrap failed")
 
