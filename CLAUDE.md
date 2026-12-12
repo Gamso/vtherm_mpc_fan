@@ -17,6 +17,7 @@ integration lives under `custom_components/vtherm_mpc_fan/`. Key modules:
 | `__init__.py` | HA integration entry point: factory registration, services, config-entry lifecycle |
 | `config_flow.py` | Config and options UI flows |
 | `sensor.py` / `number.py` | HA entity platforms (diagnostics as sensors, editable per-profile effective slopes as numbers) |
+| `dashboard.py` / `www/` | Versatile Thermostat dashboard widgets: `register_ui_plugin` (with a `getattr` fallback, absent from `vtherm_api` 0.7.0), the static path serving `www/vtherm-mpc-fan-dashboard.js` (plain ES module, no Lit/SDK/build: it implements the SDK's translations contract itself) and the `vtherm_mpc_fan/dashboard` websocket command |
 | `data_collection.py` | CSV logger for offline analysis (`vtherm_mpc_fan_data_*.csv` in the HA config dir) |
 | `log.py` | `get_logger()` / `write_event_log()`: `vtherm_api`'s `VThermLogger` and "NEW EVENT" line (plain `logging` fallback), so the plugin's records reach VTherm's log export. Every HA-side module logs through it; `mpc_controller.py` and `thermal_learning.py` stay on plain `logging` (importable without HA or `vtherm_api`) |
 
@@ -96,7 +97,7 @@ pylint custom_components/vtherm_mpc_fan # enforced by CI (.pylintrc)
 
 CI (`.github/workflows/`) runs on every push and PR: pytest (twice: latest `vtherm_api` and the 0.7.0 floor), black, pylint, `validate.sh`, hassfest and the HACS action.
 
-**Version policy**: the supported floors are Home Assistant 2026.11.0 (Python ≥ 3.14.2), Versatile Thermostat ≥ 10.6.2 and `vtherm_api` 0.7.0. The code itself still uses only the `vtherm_api` 0.4.0 surface (so older versions are likely to work, but are no longer tested), and `vtherm_api` is not declared in `manifest.json` — VTherm installs it, as for the official `vtherm_auto_fan_extended`. `requirements_test.txt` pins `pytest-homeassistant` (Home Assistant's own test package; `pytest-homeassistant-custom-component` is deprecated) and `vtherm_api>=0.7.0,<1.0`; `tests/test_factory.py` checks the factory and the manager against the API's runtime-checkable Protocols. Any new `vtherm_api` member used must either exist in 0.7.0 or be read with a `getattr` fallback.
+**Version policy**: the supported floors are Home Assistant 2026.11.0 (Python ≥ 3.14.2), Versatile Thermostat ≥ 10.6.2 and `vtherm_api` 0.7.0. The code itself still uses only the `vtherm_api` 0.4.0 surface (so older versions are likely to work, but are no longer tested), and `vtherm_api` is not declared in `manifest.json` — VTherm installs it, as for the official `vtherm_auto_fan_extended`. `requirements_test.txt` pins `pytest-homeassistant` (Home Assistant's own test package; `pytest-homeassistant-custom-component` is deprecated) and `vtherm_api` with a lower bound Dependabot keeps at the latest release (it is the test environment, not the supported floor: the 0.7.0 floor is exercised by its own CI job, which reinstalls `vtherm_api==0.7.0` over it); `tests/test_factory.py` checks the factory and the manager against the API's runtime-checkable Protocols. Any new `vtherm_api` member used must either exist in 0.7.0 or be read with a `getattr` fallback.
 
 Tests that need a real Home Assistant core (setup/unload, services, flows) request the `integration` fixture from `tests/conftest.py`; everything else uses the lightweight stand-ins above.
 
