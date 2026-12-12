@@ -115,3 +115,4 @@ custom_components/localtuya
 htmlcov
 # Upstream VTherm checkout used by the dev container
 .vtherm_src/
+.vtherm_dashboard_src/

@@ -31,12 +31,17 @@ if [ -f ${PWD}/.devcontainer/configuration.yaml ]; then
     ln -s ${PWD}/.devcontainer/configuration.yaml ${PWD}/config/configuration.yaml
 fi
 
-# Dev-only custom_components (climate_template)
+# Dev-only custom_components (mock_climate, dev_bootstrap)
 if [ ! -d ${PWD}/config/custom_components ]; then
     mkdir -p ${PWD}/config/custom_components
 fi
 
-for dev_component in climate_template dev_bootstrap; do
+# climate_template was the mock AC before mock_climate replaced it.
+if [ -L ${PWD}/config/custom_components/climate_template ]; then
+    rm -f ${PWD}/config/custom_components/climate_template
+fi
+
+for dev_component in mock_climate dev_bootstrap; do
     if [ ! -e ${PWD}/config/custom_components/${dev_component} ]; then
         rm -f ${PWD}/config/custom_components/${dev_component}
         ln -s ${PWD}/.devcontainer/${dev_component} \
@@ -54,6 +59,11 @@ done
 # a "Permission denied" into Home Assistant silently never starting.
 if [ ! -e ${PWD}/config/custom_components/versatile_thermostat ]; then
     bash ${PWD}/scripts/install_vtherm.sh
+fi
+
+# The Versatile Thermostat dashboard, which shows this plugin's widgets.
+if [ ! -e ${PWD}/config/custom_components/vtherm_dashboard ]; then
+    bash ${PWD}/scripts/install_vtherm_dashboard.sh
 fi
 
 # Set the path to custom_components

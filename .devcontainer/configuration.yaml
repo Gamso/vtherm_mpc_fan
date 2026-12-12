@@ -118,38 +118,17 @@ template:
           {% endif %}
 
 climate:
-  - platform: climate_template
+  # The fake AC, mirrored on the helpers above (.devcontainer/mock_climate).
+  - platform: mock_climate
     name: Mock AC
     unique_id: mock_ac
-    modes: ["off", "cool", "heat", "fan_only", "dry"]
-    fan_modes: ["auto", "silent", "low", "medium", "high", "turbo"]
+    temperature_sensor: sensor.room_temp
+    setpoint_entity: input_number.sim_ac_setpoint
+    hvac_mode_entity: input_select.sim_hvac_mode
+    fan_mode_entity: input_select.sim_fan_mode
     min_temp: 16
     max_temp: 30
-    precision: 0.1
     temp_step: 0.1
-
-    current_temperature_template: "{{ states('sensor.room_temp') }}"
-    target_temperature_template: "{{ states('input_number.sim_ac_setpoint') | float(22) }}"
-    hvac_mode_template: "{{ states('input_select.sim_hvac_mode') }}"
-    fan_mode_template: "{{ states('input_select.sim_fan_mode') }}"
-
-    set_temperature:
-      service: input_number.set_value
-      data:
-        entity_id: input_number.sim_ac_setpoint
-        value: "{{ temperature }}"
-
-    set_hvac_mode:
-      service: input_select.select_option
-      data:
-        entity_id: input_select.sim_hvac_mode
-        option: "{{ hvac_mode }}"
-
-    set_fan_mode:
-      service: input_select.select_option
-      data:
-        entity_id: input_select.sim_fan_mode
-        option: "{{ fan_mode }}"
 
 automation:
   # Thermal model, ticked every 30 s:

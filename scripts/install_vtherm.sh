@@ -29,8 +29,10 @@ if [ ! -d "${CACHE}/.git" ]; then
     git clone --depth 1 --branch "${VTHERM_REF}" "${VTHERM_REPO}" "${CACHE}"
 else
     echo "Updating Versatile Thermostat checkout..."
-    git -C "${CACHE}" fetch --depth 1 origin "${VTHERM_REF}"
-    git -C "${CACHE}" checkout -q FETCH_HEAD
+    # The checkout lives on the bind-mounted workspace, owned by the host user:
+    # git refuses it as "dubious ownership" for the container's user otherwise.
+    git -c safe.directory="${CACHE}" -C "${CACHE}" fetch --depth 1 origin "${VTHERM_REF}"
+    git -c safe.directory="${CACHE}" -C "${CACHE}" checkout -q FETCH_HEAD
 fi
 
 # Symlink rather than copy so `git -C .vtherm_src log` still explains what is
