@@ -38,7 +38,8 @@ control cycle, right after recomputing its regulated setpoint.
    when VTherm has no slope yet. Each new sample or event schedules a save of the model within
    5 minutes (flushed when Home Assistant stops).
 7. Append MPC information to the CSV log.
-8. Push the decision to the sensors (`update_from_mpc()`) and to the VTherm's `mpc_fan` attribute.
+8. Push the decision to the sensors (`update_from_mpc()`); VTherm publishes its own state, `mpc_fan`
+   attribute included, right after the cycle.
 9. Apply the effective fan when it differs from the current one; the MPC recommendation is
    applied only when its status is actionable (`Ready`, `Setpoint boost`, `Setpoint drop`, `Overshoot`, `Low confidence`), the
    current fan is held otherwise (`Disturbed`, `Idle`, `Unavailable`).

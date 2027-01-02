@@ -140,6 +140,23 @@ async def test_manager_applies_the_fan_mode_through_the_runtime() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_cycle_leaves_the_vtherm_state_to_vtherm() -> None:
+    """VTherm publishes its state right after refreshing its managers.
+
+    Writing it from the cycle too recorded every cycle twice.
+    """
+    runtime = _make_runtime()
+    manager = await _build_manager(runtime)
+
+    await manager.refresh_state()
+    runtime.async_write_ha_state.assert_not_called()
+
+    manager.publish_vtherm_state()
+    runtime.update_custom_attributes.assert_called_once()
+    runtime.async_write_ha_state.assert_called_once()
+
+
+@pytest.mark.asyncio
 async def test_manager_skips_the_cycle_on_incomplete_runtime_data() -> None:
     """VTherm can expose None during a restart; a skipped cycle beats a guess."""
     runtime = _make_runtime(current_temperature=None)

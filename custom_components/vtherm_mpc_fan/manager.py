@@ -1207,7 +1207,13 @@ class MpcFanFeatureManager:
         )
 
     def _push_to_entities(self) -> None:
-        """Refresh this plugin's sensors, then the VTherm's own attributes."""
+        """Refresh this plugin's entities.
+
+        The VTherm's own state is left to VTherm, which publishes it right after
+        refreshing its feature managers: writing it here too stored every cycle
+        twice in the recorder. A cycle run outside VTherm's (the force_fan
+        service) calls :meth:`publish_vtherm_state` itself.
+        """
         bucket = entity_bucket(self._hass, self._vtherm.unique_id)
         for sensor in list(bucket["sensors"].values()) + list(bucket["profiles"].values()):
             if hasattr(sensor, "update_from_mpc"):
@@ -1215,6 +1221,8 @@ class MpcFanFeatureManager:
             if sensor.hass is not None:
                 sensor.async_write_ha_state()
 
+    def publish_vtherm_state(self) -> None:
+        """Write the VTherm's state with this plugin's attributes, outside VTherm's own cycle."""
         self._vtherm.update_custom_attributes()
         self._vtherm.async_write_ha_state()
 

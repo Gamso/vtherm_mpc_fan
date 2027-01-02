@@ -206,8 +206,10 @@ def _register_services(hass: HomeAssistant) -> None:
             )
             write_event_log(_LOGGER, manager, f"force_fan override: '{fan_mode}' for {duration_minutes:.0f} min")
 
-        # Apply now rather than waiting for the next VTherm cycle.
+        # Apply now rather than waiting for the next VTherm cycle, and publish the
+        # result: only VTherm's own cycle writes its state by itself.
         await manager.refresh_state()
+        manager.publish_vtherm_state()
 
     optional_target = {vol.Optional(ATTR_TARGET_VTHERM): cv.string}
 
