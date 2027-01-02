@@ -7,6 +7,7 @@ than time it, so they are deterministic, and each one also checks that the
 optimisation returns exactly what the unoptimised computation returns.
 """
 
+import logging
 import random
 import time
 from unittest.mock import patch
@@ -47,6 +48,24 @@ def test_recompute_slope_stats_counts_profiles_in_one_pass() -> None:
     expected = {(hvac, fan) for hvac, fan in profiles if hvac != "unknown" and learning.get_mode_sample_count(fan, hvac) >= MIN_MODE_PROFILE_SAMPLES}
     assert learning._profile_ready_logged == expected  # noqa: SLF001
     assert learning.slope_count == MAX_STORED_SLOPE_SAMPLES
+
+
+def test_a_sample_that_expires_old_ones_logs_a_few_lines_not_the_whole_store(caplog) -> None:
+    """P-3: the debug output of one accepted sample does not grow with the store.
+
+    Once the sliding window is full, nearly every new sample drops an old one and
+    rebuilds the statistics. That rebuild logged one line per stored sample: with
+    debug logging on, over 1 000 lines and about 0.5 s on the event loop each time.
+    """
+    learning = _full_store()
+    expired = time.time() - 30 * 24 * 3600
+    learning.slope_samples = [(expired, "low", 0.1, "heat", 0.0), *learning.slope_samples[1:]]
+
+    with caplog.at_level(logging.DEBUG, logger="custom_components.vtherm_mpc_fan"):
+        learning.add_slope_sample("low", 0.4, 0.5, "heat")
+
+    assert "expired slope samples" in caplog.text  # the rebuild did run
+    assert len(caplog.records) < 10
 
 
 def test_profile_fits_are_computed_once_per_sample_change() -> None:
