@@ -1,6 +1,7 @@
 """Tests for the MPC diagnostics and guardrails."""
 
 import csv
+import logging
 import random
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
@@ -44,6 +45,42 @@ def _prime_learning_profiles(learning: ThermalLearning) -> None:
     learning.add_response_event(8.0)
     learning.add_response_event(10.0)
     learning.add_response_event(12.0)
+
+
+def _learn_holding_profile(learning: ThermalLearning, fan_mode: str, max_error: float, rng: random.Random) -> None:
+    """Feed 60 heat samples of a speed that only holds the room: noise around 0 degC/h."""
+    for _ in range(60):
+        learning.add_slope_sample(fan_mode, rng.gauss(0.0, 0.25), rng.uniform(0.0, max_error), "heat")
+
+
+def test_speeds_only_seen_holding_the_room_raise_no_order_warning(caplog) -> None:
+    """Near the setpoint every speed reads ~0 degC/h: that is not a wrong order.
+
+    Seen on a real installation at every start: "'high' (0.00 C/h) is learned as
+    weaker than 'medium' (0.00 C/h)", each read at a different comfort error.
+    """
+    learning = _build_learning()
+    rng = random.Random(1)
+    for fan, max_error in (("low", 0.1), ("medium", 0.2), ("high", 0.6)):
+        _learn_holding_profile(learning, fan, max_error, rng)
+    slopes = [learning.get_mode_effective_slope(fan, "heat") for fan in ("low", "medium", "high")]
+    assert slopes != sorted(slopes)  # the old comparison did warn here
+
+    with caplog.at_level(logging.WARNING, logger="custom_components.vtherm_mpc_fan"):
+        _build_mpc(learning).fan_modes = ["low", "medium", "high"]
+
+    assert "may not be ordered" not in caplog.text
+
+
+def test_a_genuinely_reversed_order_is_still_reported(caplog) -> None:
+    """A speed measured well below the one ranked under it still raises the warning."""
+    learning = _build_learning()
+    _prime_learning_profiles(learning)
+
+    with caplog.at_level(logging.WARNING, logger="custom_components.vtherm_mpc_fan"):
+        _build_mpc(learning).fan_modes = ["high", "medium", "low"]
+
+    assert "'medium' (0.90 C/h) is learned as weaker than 'high' (1.50 C/h)" in caplog.text
 
 
 def _make_executor_hass() -> MagicMock:

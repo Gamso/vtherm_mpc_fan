@@ -24,7 +24,7 @@ from .const import (
     SAMPLE_INTERVAL_MINUTES,
     THRESHOLD_TARGET_DROP,
 )
-from .thermal_learning import ThermalLearning
+from .thermal_learning import ProfileFit, ThermalLearning
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -307,6 +307,9 @@ LADDER_CAPACITY_RATIO = 1.8
 # would reintroduce the very equality the ratio exists to avoid. Below this much
 # separation, fall back to an absolute step.
 MIN_LADDER_SEPARATION = 0.05  # degC/h
+# Combined standard deviations by which a stronger speed must read below a weaker
+# one before the configured order is questioned (see _warn_if_unordered).
+ORDER_WARNING_SIGMAS = 2.0
 
 
 @dataclass(slots=True)
@@ -466,27 +469,40 @@ class MPCController:
         otherwise never be checked) and skips profiles that aren't learned yet
         instead of giving up at the first one, so a partially-learned ladder is
         still validated on the profiles that do exist.
+
+        Two profiles are compared at the same comfort error, the largest both
+        were measured at: a partial profile is only known near the setpoint,
+        where every speed reads ~0 degC/h, and says nothing against one evaluated
+        1 degC away. The gap must also exceed what their uncertainty explains.
         """
         for hvac_mode in PROFILE_HVAC_MODES:
             prev_mode: str | None = None
-            prev_slope: float | None = None
+            prev_fit: ProfileFit | None = None
             for mode in modes:
-                slope = self._learning.get_mode_effective_slope(mode, hvac_mode)
-                if slope is None:
+                fit = self._learning.get_mode_fit(mode, hvac_mode)
+                if fit is None:
                     continue  # not learned yet — skip, keep checking the others
-                if prev_slope is not None and slope < prev_slope:
+                if prev_fit is not None and self._is_credibly_weaker(fit, prev_fit):
+                    error = min(fit.reference_error, prev_fit.reference_error)
                     _LOGGER.warning(
                         "Fan modes may not be ordered weakest-to-strongest for %s: "
                         "'%s' (%.2f C/h) is learned as weaker than '%s' (%.2f C/h). "
                         "If the order is wrong, set it explicitly in the integration options",
                         hvac_mode,
                         mode,
-                        slope,
+                        fit.slope_at(error),
                         prev_mode,
-                        prev_slope,
+                        prev_fit.slope_at(error),
                     )
                     break
-                prev_mode, prev_slope = mode, slope
+                prev_mode, prev_fit = mode, fit
+
+    @staticmethod
+    def _is_credibly_weaker(fit: ProfileFit, reference: ProfileFit) -> bool:
+        """True when *fit* is below *reference* at their common error by more than noise."""
+        error = min(fit.reference_error, reference.reference_error)
+        noise = ORDER_WARNING_SIGMAS * math.hypot(fit.slope_sigma or 0.0, reference.slope_sigma or 0.0)
+        return reference.slope_at(error) - fit.slope_at(error) > max(MIN_LADDER_SEPARATION, noise)
 
     @property
     def learning(self) -> ThermalLearning:
