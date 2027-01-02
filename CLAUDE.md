@@ -45,7 +45,7 @@ VTherm drives the cycle, not a private timer: `manager.py → MpcFanFeatureManag
    - Call `mpc_controller.evaluate()` → returns the decision payload (`mpc_*` keys)
    - Collect learning data (slope samples, response events) with gating for phase, defrost, idle, window, setpoint-drop cooldown
    - Record to CSV if data collection enabled
-   - Push decision onto entities and VTherm's own `extra_state_attributes.mpc_fan`
+   - Push decision onto entities; VTherm publishes its own state (`extra_state_attributes.mpc_fan` included) right after the cycle
    - Apply the fan change if the MPC status is actionable, else hold the current fan
 
 ## MPC Decision Engine

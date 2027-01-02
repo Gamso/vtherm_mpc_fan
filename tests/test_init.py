@@ -229,6 +229,8 @@ async def test_force_fan_sets_the_override_and_runs_a_cycle(integration, reload_
     assert manager.force.fan_mode == "high"
     assert manager.force.until == pytest.approx(time.time() + 1800, abs=5)
     manager.refresh_state.assert_awaited_once()
+    # Outside VTherm's cycle nothing else publishes the override.
+    manager.publish_vtherm_state.assert_called_once()
 
 
 async def test_force_fan_zero_minutes_cancels(integration, reload_spy) -> None:
