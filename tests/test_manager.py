@@ -614,6 +614,8 @@ async def test_an_external_fan_change_restarts_the_dead_time() -> None:
     manager = await _build_manager(runtime, hass=hass)
     await manager.refresh_state()
     assert manager._last_change_time == 0.0  # noqa: SLF001
+    # No change seen yet: unknown, not the 1 000 000 min placeholder of the clock.
+    assert manager.last_decision["minutes_since_last_change"] is None
 
     hass.states.get(runtime.entity_id).attributes["fan_mode"] = "high"
     await manager.refresh_state()
