@@ -125,7 +125,7 @@ State tracking is instance attributes on `MpcFanFeatureManager`, not a closure d
 | `gate_dead_time(dead_time)` | static method | Dead time capped at `DEAD_TIME_MAX_FOR_GATE` for the learning gate, phase and hold |
 | `get_effective_timeout(hvac_mode)` | method | Runtime advisory timeout (learned or configured); diagnostic only, does not gate control |
 | `get_live_mode_slope(fan_mode, hvac_mode)` | method | Slope used for a mode in the last evaluated cycle, or None |
-| `build_monotone_slopes(fan_modes, hvac_mode, *, error, regulation_offset, sample)` | method | Weighted isotonic (PAV) slope map over the learned profiles only (`{}` if none) |
+| `build_monotone_slopes(fan_modes, hvac_mode, *, sample)` | method | Weighted isotonic (PAV) slope map over the learned profiles only (`{}` if none) |
 
 ## Procedure
 

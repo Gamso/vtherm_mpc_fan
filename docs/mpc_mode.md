@@ -75,7 +75,10 @@ The MPC controller owns its runtime parameters (`deadband`, `min_interval`, `fan
 `target_temperature`. Every comfort quantity — the error, the simulated cost, the deadband, the
 escalation, the learning hold, the setpoint drop — uses the user's setpoint (the regulated one when
 the user's is unknown). `regulated − user` is reported as `mpc_regulation_offset` and stored with each
-learning sample.
+learning sample for analysis; the model does not use it. Up to 1.4.0 a second fitted term corrected each
+speed's slope for it, as a proxy of the compressor's drive. Replayed on two months of heating (each slope
+predicted before it was learned), that term raised the error against the slope really followed over the next
+30 min from 0.24 to 0.36 °C/h and put a speed below −0.5 °C/h on a quarter of the cycles.
 
 A **setpoint drop** is a move of the user's setpoint of at least `|THRESHOLD_TARGET_DROP|` away from
 the demand between two cycles (`_track_setpoint`); while the comfort error stays below
@@ -173,7 +176,6 @@ effective_slope(error) = a + b * error      (b clamped to >= 0)
   it as unmeasured.
 - **Uncertainty**: `slope_sigma = 1.4826·MAD(residuals) / sqrt(n_eff)`, inflated by the distance of
   the reference error from the samples' mean error; a seed carries `SEEDED_SLOPE_SIGMA`.
-- **Regulation offset**: an optional shrunk term `c·(offset − (α + β·error))` (see *Comfort setpoint*).
 - `learning.get_mode_fit()` returns the whole `ProfileFit`; `get_mode_slope_model()` returns `(a, b)`.
 - The simulator recomputes the slope **at each step** from the simulated error, so the projection
   decelerates realistically as the room approaches the setpoint instead of cooling/heating at a fixed
