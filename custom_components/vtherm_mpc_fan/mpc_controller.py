@@ -765,7 +765,6 @@ class MPCController:
         cycle = self._prepare_cycle(
             current_temp=current_temp,
             comfort_target=comfort_target,
-            regulation_offset=regulation_offset,
             vtherm_slope=vtherm_slope,
             hvac_mode=hvac_mode,
             fan_modes=fan_modes,
@@ -812,7 +811,6 @@ class MPCController:
         *,
         current_temp: float,
         comfort_target: float,
-        regulation_offset: float | None,
         vtherm_slope: float,
         hvac_mode: str,
         fan_modes: list[str],
@@ -880,8 +878,6 @@ class MPCController:
         monotone_slopes = self.build_monotone_slopes(
             fan_modes,
             hvac_mode,
-            error=current_error,
-            regulation_offset=regulation_offset,
             sample=self._thompson_sampling,
         )
         current_mode_slope, current_known_profile = self._get_mode_slope(
@@ -1609,8 +1605,6 @@ class MPCController:
         fan_modes: list[str],
         hvac_mode: str,
         *,
-        error: float = 0.0,
-        regulation_offset: float | None = None,
         sample: bool = False,
     ) -> dict[str, float]:
         """Return monotone-enforced slopes for all known profiles.
@@ -1633,11 +1627,8 @@ class MPCController:
         and the others are **separated** one LADDER_CAPACITY_RATIO step per rank
         (respaced evenly when that would pass halfway to a neighbouring block).
 
-        With a ``regulation_offset`` (raw, regulated minus user setpoint), each
-        profile's value includes its fitted offset correction at that offset and
-        comfort ``error`` -- zero unless the profile identified one (see
-        ``ThermalLearning.get_mode_offset_correction``). With ``sample`` (Thompson
-        sampling), each value is first drawn from N(value, slope_sigma^2).
+        With ``sample`` (Thompson sampling), each value is first drawn from
+        N(value, slope_sigma^2).
         """
         values: list[float] = []
         weights: list[float] = []
@@ -1647,7 +1638,6 @@ class MPCController:
             if fit is None:
                 continue
             value = fit.intercept + fit.gain * fit.reference_error
-            value += self._learning.get_mode_offset_correction(fm, hvac_mode, error, regulation_offset)
             if sample and fit.slope_sigma:
                 value += self._rng.gauss(0.0, fit.slope_sigma)
             ranked.append(fm)

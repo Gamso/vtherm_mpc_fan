@@ -32,9 +32,10 @@ MAX_STORED_SLOPE_SAMPLES = 5000
 #   4 items: no error                        -> error None (a constant, like a seed)
 #   5 items: "legacy" measurement            -> see LEGACY_SAMPLE_WEIGHT
 # ``regulation_offset`` is VTherm's regulated setpoint minus the user's (raw
-# degC, None when unknown). The store also carries ``format`` (see
-# LEARNING_DATA_FORMAT); an older version of the plugin ignores both the key
-# and the trailing tuple items, so the format is readable in both directions.
+# degC, None when unknown), kept for analysis: the fits do not use it. The store
+# also carries ``format`` (see LEARNING_DATA_FORMAT); an older version of the
+# plugin ignores both the key and the trailing tuple items, so the format is
+# readable in both directions.
 LEARNING_DATA_FORMAT = 2
 
 # Samples recorded before format 2 carry an error measured against VTherm's
@@ -95,38 +96,18 @@ ERROR_BIN_MAX_SAMPLES = float(MIN_MEASURED_PROFILE_SAMPLES)
 # not a measurement.
 SEEDED_SLOPE_SIGMA = 0.3
 
-# The regulation offset (sign-aligned, positive = VTherm asks the unit for more)
-# is a proxy for how hard the inverter compressor is driven, which the fan speed
-# alone does not capture. It enters a profile's fit as a second regressor,
-# slope = a + b*error + c*offset_residual, only when it varied enough to be
-# identified, and with c shrunk toward 0 as if OFFSET_PRIOR_SAMPLES observations
-# with an offset spread of OFFSET_PRIOR_SPREAD had shown no effect.
-OFFSET_MIN_SAMPLES = 10
-OFFSET_MIN_SPREAD = 0.1  # degC, standard deviation of the offset not explained by the error
-OFFSET_PRIOR_SAMPLES = 10.0
-OFFSET_PRIOR_SPREAD = 0.2  # degC
-
 
 @dataclass(frozen=True, slots=True)
 class ProfileFit:
     """The fitted slope model of one (fan_mode, hvac_mode) profile.
 
-    ``slope(error, offset) = intercept + gain * error
-    + offset_gain * (offset - (offset_base + offset_trend * error))``
-
-    where ``offset`` is the sign-aligned regulation offset. ``offset_base`` and
-    ``offset_trend`` describe the offset usually seen at a given error, so the
-    offset term only adds what the error does not already explain, and is zero
-    whenever the offset is the usual one (or unknown).
+    ``slope(error) = intercept + gain * error``
     """
 
     intercept: float
     gain: float
     r_squared: float | None
     effective_samples: float | None = None
-    offset_gain: float = 0.0
-    offset_base: float = 0.0
-    offset_trend: float = 0.0
     # Largest comfort error the measurements covered, a lone sample aside (see
     # ENVELOPE_MIN_SAMPLES; None: a seed, no envelope).
     # The line is never evaluated past it: a speed only ever seen near the
@@ -154,23 +135,6 @@ class ProfileFit:
             error = min(error, max(self.error_max, 0.0))
         return self.intercept + self.gain * error
 
-    def offset_correction(self, error: float, demand: float | None) -> float:
-        """Return the slope correction for an unusual (sign-aligned) regulation offset, 0 when unknown."""
-        if demand is None or self.offset_gain == 0.0:
-            return 0.0
-        return self.offset_gain * (demand - (self.offset_base + self.offset_trend * error))
-
-
-def demand_offset(regulation_offset: float | None, hvac_mode: str) -> float | None:
-    """Return the regulation offset sign-aligned so that positive means "asks for more".
-
-    In heat a regulated setpoint above the user's pushes the unit harder; in
-    cool it is a regulated setpoint *below* the user's.
-    """
-    if regulation_offset is None:
-        return None
-    return -regulation_offset if hvac_mode == "cool" else regulation_offset
-
 
 def sample_weight(sample) -> float:
     """Return a measurement's weight in the fits (see LEGACY_SAMPLE_WEIGHT)."""
@@ -187,11 +151,6 @@ def sample_dwell(sample) -> float:
 def is_measurement(sample) -> bool:
     """True for a measured sample (it carries a comfort error), False for a seed."""
     return len(sample) > 4 and sample[4] is not None
-
-
-def sample_offset(sample) -> float | None:
-    """Return a sample's raw regulation offset, None when unknown or legacy."""
-    return sample[5] if len(sample) > 5 else None
 
 
 def weighted_median(values: list[float], weights: list[float]) -> float:
@@ -667,8 +626,7 @@ class ThermalLearning:
         LEGACY_SAMPLE_WEIGHT. ``error`` is the comfort error (positive = needs
         more cooling/heating), floored at 0 as the model is when evaluated: past
         the setpoint there is no gap. ``effective_slope`` is positive when moving towards
-        target (raw VTherm slope is inverted in cooling). When the regulation
-        offset varied enough, a shrunk second term models it (see ProfileFit).
+        target (raw VTherm slope is inverted in cooling).
 
         The samples are autocorrelated: the fit reports its effective sample
         size, and the gain is shrunk toward the gain pooled over the HVAC mode's
@@ -723,7 +681,7 @@ class ThermalLearning:
             median_y = weighted_median([y for _, y, _ in points], [w for _, _, w in points])
             residuals = [y - median_y for _, y, _ in points]
             n_eff = self._effective_sample_count(measured, residuals, total)
-            constant = ProfileFit(
+            return ProfileFit(
                 median_y,
                 0.0,
                 None,
@@ -731,7 +689,6 @@ class ThermalLearning:
                 error_max=error_max,
                 slope_sigma=self._slope_sigma(residuals, [w for _, _, w in points], n_eff),
             )
-            return self._fit_offset_term(constant, measured, sign, hvac_mode)
 
         pivot_x, pivot_y, gain_b = line
         gain_b = max(0.0, gain_b)
@@ -757,8 +714,7 @@ class ThermalLearning:
         sigma = self._slope_sigma(residuals, [w for _, _, w in points], n_eff)
         if sigma is not None and sxx > 1e-9:
             sigma *= (1.0 + n_eff * (reference - mean_x) ** 2 / sxx) ** 0.5
-        fit = ProfileFit(intercept_a, gain_b, r_squared, effective_samples=n_eff, error_max=error_max, slope_sigma=sigma)
-        return self._fit_offset_term(fit, measured, sign, hvac_mode)
+        return ProfileFit(intercept_a, gain_b, r_squared, effective_samples=n_eff, error_max=error_max, slope_sigma=sigma)
 
     @staticmethod
     def _slope_sigma(residuals: list[float], weights: list[float], n_eff: float) -> float | None:
@@ -834,39 +790,6 @@ class ThermalLearning:
         self._pooled_gain_cache[hvac_mode] = pooled
         return pooled
 
-    @staticmethod
-    def _fit_offset_term(fit: ProfileFit, measured: list, sign: float, hvac_mode: str) -> ProfileFit:
-        """Add the regulation-offset term to *fit* when the data can identify it.
-
-        Frisch-Waugh: the offset is first regressed on the error, and only the
-        part the error does not explain (its residual) is related to the slope
-        residual. That leaves ``a`` and ``b`` exactly as fitted, and keeps a
-        compressor that simply follows the error from being counted twice.
-        Skipped below OFFSET_MIN_SAMPLES samples with a known offset or when the
-        unexplained offset spread is under OFFSET_MIN_SPREAD; the gain is shrunk
-        toward 0 and clamped non-negative (more demand never cools/heats less).
-        """
-        rows = []
-        for sample in measured:
-            offset = demand_offset(sample_offset(sample), hvac_mode)
-            if offset is not None:
-                rows.append((sample[4], sign * sample[2], offset))
-        if len(rows) < OFFSET_MIN_SAMPLES:
-            return fit
-        trend = weighted_line([(x, d, 1.0) for x, _, d in rows])
-        if trend is None:
-            base, slope_d = sum(d for _, _, d in rows) / len(rows), 0.0
-        else:
-            base, slope_d = trend[0], trend[1]
-        residuals = [(d - (base + slope_d * x), y - (fit.intercept + fit.gain * x)) for x, y, d in rows]
-        spread_sq = sum(rd * rd for rd, _ in residuals)
-        if (spread_sq / len(residuals)) ** 0.5 < OFFSET_MIN_SPREAD:
-            return fit
-        offset_gain = sum(rd * ry for rd, ry in residuals) / (spread_sq + OFFSET_PRIOR_SAMPLES * OFFSET_PRIOR_SPREAD**2)
-        if offset_gain <= 0.0:
-            return fit
-        return ProfileFit(fit.intercept, fit.gain, fit.r_squared, fit.effective_samples, offset_gain, base, slope_d, fit.error_max, fit.slope_sigma)
-
     def get_mode_fit(self, fan_mode: str, hvac_mode: str) -> ProfileFit | None:
         """Return the full fitted model of a profile (see ProfileFit), None if unknown."""
         return self._fit_mode_slope(fan_mode, hvac_mode)
@@ -910,17 +833,6 @@ class ThermalLearning:
         if gain < 1e-3:
             return None
         return 1.0 / gain
-
-    def get_mode_offset_correction(self, fan_mode: str, hvac_mode: str, error: float, regulation_offset: float | None) -> float:
-        """Return the slope correction a profile's fit applies for this regulation offset.
-
-        ``regulation_offset`` is raw (regulated minus user setpoint). 0.0 when the
-        profile is unknown, has no offset term, or the offset is unknown.
-        """
-        fit = self._fit_mode_slope(fan_mode, hvac_mode)
-        if fit is None:
-            return 0.0
-        return fit.offset_correction(max(error, 0.0), demand_offset(regulation_offset, hvac_mode))
 
     def get_mode_effective_slope_at(self, fan_mode: str, hvac_mode: str, error: float) -> float | None:
         """Return the modelled effective slope at a given comfort error.
@@ -1072,10 +984,8 @@ class ThermalLearning:
             sample_count = self.get_mode_sample_count(fan_mode, hvac_mode)
             if fit is None:
                 effective_slope = gain = r_squared = time_constant = None
-                offset_gain = None
             else:
                 intercept_a, gain, r_squared = fit.intercept, fit.gain, fit.r_squared
-                offset_gain = fit.offset_gain
                 effective_slope = intercept_a + gain * fit.reference_error
                 time_constant = (1.0 / gain) if gain >= 1e-3 else None
             profiles[fan_mode] = {
@@ -1083,7 +993,6 @@ class ThermalLearning:
                 "slope_gain": round(gain, 3) if gain is not None else None,
                 "r_squared": round(r_squared, 3) if r_squared is not None else None,
                 "thermal_time_constant_h": round(time_constant, 2) if time_constant is not None else None,
-                "offset_gain": round(offset_gain, 3) if offset_gain is not None else None,
                 "effective_samples": round(fit.effective_samples, 1) if fit is not None and fit.effective_samples is not None else None,
                 "measured_minutes": round(self.get_mode_measured_minutes(fan_mode, hvac_mode), 1),
                 "measured": self.has_measured_profile(fan_mode, hvac_mode),

@@ -377,36 +377,6 @@ def test_store_round_trip_keeps_the_format_and_legacy_marking() -> None:
     assert restored.slope_samples[1][5] == pytest.approx(-0.4)
 
 
-def test_the_regulation_offset_enters_the_fit_when_it_varies() -> None:
-    """With a well-spread offset the fit learns how much more a harder-pushed unit cools.
-
-    Cool: slope = 0.5 + 0.3 * error + 0.8 * demand, demand = -offset (regulated
-    below the user's setpoint pushes harder). The error is held constant so the
-    offset is the only thing explaining the spread.
-    """
-    learning = ThermalLearning()
-    for i in range(40):
-        demand = (i % 5) * 0.2
-        learning.add_slope_sample("high", -(0.5 + 0.3 * 0.4 + 0.8 * demand), 0.4, hvac_mode="cool", regulation_offset=-demand)
-
-    profile = learning.get_mode_profiles("cool", ["high"])["high"]
-    # 40 samples, demand variance 0.08 -> sum of squares 3.2, shrunk by 10 x 0.2^2.
-    assert profile["offset_gain"] == pytest.approx(0.8 * 3.2 / (3.2 + 0.4), rel=0.01)
-    # At the usual offset the correction is nil, an unusually hard push adds slope.
-    assert learning.get_mode_offset_correction("high", "cool", 0.4, -0.4) == pytest.approx(0.0, abs=1e-6)
-    assert learning.get_mode_offset_correction("high", "cool", 0.4, -0.8) > 0.1
-
-
-def test_a_steady_regulation_offset_is_ignored() -> None:
-    """An offset that never varies cannot be told apart from the intercept: no term."""
-    learning = ThermalLearning()
-    for err in [0.2, 0.4, 0.6, 0.8] * 5:
-        learning.add_slope_sample("high", -(0.5 + 0.3 * err), err, hvac_mode="cool", regulation_offset=-0.6)
-
-    assert learning.get_mode_profiles("cool", ["high"])["high"]["offset_gain"] == 0.0
-    assert learning.get_mode_offset_correction("high", "cool", 0.4, -1.5) == 0.0
-
-
 # --- Time-based sampling: a profile is measured by regime duration --------
 def test_a_profile_is_measured_by_regime_duration_not_distinct_readings() -> None:
     """Nine 10-minute samples of one unchanged reading make 90 min: measured."""

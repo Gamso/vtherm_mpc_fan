@@ -72,6 +72,27 @@ def test_speeds_only_seen_holding_the_room_raise_no_order_warning(caplog) -> Non
     assert "may not be ordered" not in caplog.text
 
 
+def test_the_regulation_offset_does_not_move_the_learned_slopes() -> None:
+    """How far VTherm shifted the setpoint says nothing reliable about a speed.
+
+    A fitted correction used to follow it: on a real installation it put a speed
+    that heats below 0 degC/h, and the predictions were worse with it.
+    """
+    learning = _build_learning()
+    _prime_learning_profiles(learning)
+    for i in range(40):
+        offset = (i % 5) * 0.2
+        learning.add_slope_sample("high", 1.1 + offset, 0.8, "heat", regulation_offset=offset)
+    mpc = _build_mpc(learning)
+
+    ladders = []
+    for regulated in (19.0, 20.0, 21.5):
+        mpc.evaluate(current_temp=19.8, target_temp=regulated, user_target_temp=20.0, vtherm_slope=0.0, hvac_mode="heat", current_fan="medium", minutes_since_change=60.0)
+        ladders.append([mpc.get_live_mode_slope(fan, "heat") for fan in FAN_MODES])
+
+    assert ladders[0] == ladders[1] == ladders[2]
+
+
 def test_a_genuinely_reversed_order_is_still_reported(caplog) -> None:
     """A speed measured well below the one ranked under it still raises the warning."""
     learning = _build_learning()
