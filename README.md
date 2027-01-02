@@ -371,7 +371,7 @@ Entity IDs are scoped by the VTherm you attached this plugin to (not the underly
 | Entity                                                                | Unit  | Description                                                        |
 | ----------------------------------------------------------------------- | ----- | --------------------------------------------------------------------- |
 | `sensor.vtherm_mpc_fan_living_room_fan_mode`                            | —     | Fan mode in effect after this cycle (MPC, forced or fixed)           |
-| `sensor.vtherm_mpc_fan_living_room_fan_mode_last_change`                | min   | Minutes since the last fan change (ours or external)                 |
+| `sensor.vtherm_mpc_fan_living_room_fan_mode_last_change`                | min   | Minutes since the last fan change, ours or external; unknown until one is seen after a restart |
 | `sensor.vtherm_mpc_fan_living_room_mpc_confidence`                      | %     | Confidence derived from learned profile coverage                      |
 | `sensor.vtherm_mpc_fan_living_room_mpc_predicted_temperature_10_min`    | °C    | Predicted temperature after 10 minutes with the recommended mode      |
 | `sensor.vtherm_mpc_fan_living_room_mpc_predicted_temperature_30_min`    | °C    | Predicted temperature after 30 minutes with the recommended mode      |

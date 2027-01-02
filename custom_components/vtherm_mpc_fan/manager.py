@@ -920,7 +920,9 @@ class MpcFanFeatureManager:
         self._last_decision = {
             **decision,
             "fan_mode": effective_fan,
-            "minutes_since_last_change": round(minutes_since_change, 2),
+            # None (an unknown sensor) until this manager has seen a fan change: the
+            # clock then runs on a placeholder that means "long ago", not a duration.
+            "minutes_since_last_change": round(minutes_since_change, 2) if self._last_change_time else None,
         }
 
         await self._async_record(
