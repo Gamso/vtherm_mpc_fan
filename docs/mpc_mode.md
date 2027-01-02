@@ -310,7 +310,6 @@ A purely cost-driven controller never visits a speed it has no profile for, and 
 - **Climb guard** — a move of more than one rank *up* may not skip an intermediate speed that has no measured profile and a positive estimated slope: that rung is selected instead, because it can only be measured under load. It applies only while the room is within the band: past `out_of_band_error`, and on an emergency escalation, the climb is decided on cost alone.
 - **S1, exploration probe** (`exploration_probe`, on by default) — when the final decision is to stay, the comfort error is within the deadband, the phase is `ESTABLISHED`, `|bias| < PROBE_MAX_BIAS` (0.1 °C/h), the speed one rank below has no measured profile and was not probed for `PROBE_INTERVAL_HOURS` (6 h; `ThermalLearning.record_probe` / `last_probe_time`, persisted as `probe_times`/`probe_count`), the controller switches to it. The learning hold keeps it; the probe is abandoned (hold released, change allowed at once) when the comfort error exceeds `deadband + sensor_resolution`.
 - **S2, information bonus** (`exploration_ucb`, off) — inside the deadband, `INFO_BONUS / sqrt(1 + measured_minutes / SAMPLE_INTERVAL_MINUTES)` (1.0) is subtracted from each candidate's cost.
-- **S3, measurement under load** (`exploration_under_load`, off) — when a climb survives the guards outside a recovery (no escalation, comfort error ≤ `MULTI_RANK_JUMP_ERROR`), the lowest unmeasured rung on the way whose slope at the current error plus the bias is positive is selected instead.
 
 ## Dead time
 

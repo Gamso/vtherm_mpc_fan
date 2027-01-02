@@ -152,7 +152,6 @@ All parameters can be changed at any time via **Settings → Devices & Services 
 | **Fixed fan speed**    | *(none)* | fan modes the underlying reports | The speed used in the fixed-speed modes. Required as soon as one fixed-speed mode is selected (options-flow only).                                    |
 | **Exploration probe**  | `true`   | —                | Lets the controller try, now and then, a weaker speed that has never been measured while the room holds — see [Hysteresis and Guards](#hysteresis-and-guards). |
 | **Exploration bonus**  | `false`  | —                | Advanced. Near the setpoint, favours poorly measured speeds in the cost. |
-| **Measure intermediate speeds under load** | `false` | — | Advanced. On a climb outside a recovery, stops first on the lowest unmeasured speed predicted to make progress. |
 | **Thompson sampling**  | `false`  | —                | Advanced. Draws each learned speed's slope from its uncertainty every cycle — see [Per-Mode Fan Profiles](#per-mode-fan-profiles). |
 
 There is no "operating entity" or "outdoor temperature" option to set: whether the unit is producing is read from the underlying climate's own `hvac_action`, and the outdoor temperature from the VTherm runtime (`current_outdoor_temperature`) — see [HVAC Idle Detection](#hvac-idle-detection).
@@ -239,7 +238,6 @@ Comfort comes first. The thermal terms are averaged over the simulation steps, s
 - **Climb guard**: rising more than one rank may not skip over an intermediate speed that has no measured profile and looks viable — that rung is tried first, because a speed can only be measured under load and load is exactly what a rising error means. Comfort comes first: once the room is out of the band on the short side, or when the escalation guard fires, the climb is decided on cost alone.
 - **Exploration probe** (option, on by default): a cost driven by estimates seldom chooses a speed nobody measured. While the room holds inside the deadband in an established regime, with a disturbance bias under 0.1 °C/h, the controller steps **one rank down** to a weaker speed that has no measured profile and was not probed in the last 6 hours (`mpc_reason` reads `Exploration probe`). The learning hold then keeps it long enough to be measured — near equilibrium, where it would serve. The probe is abandoned, and the climb back allowed at once, as soon as the comfort error exceeds the deadband plus one sensor step. Probe times are stored with the learning data; `mpc_exploration_probes` counts them.
 - **Exploration bonus** (option, off): inside the deadband each candidate's cost is lowered by `1.0 / √(1 + n)`, `n` its measured regime in 10-minute intervals, so a poorly measured speed wins when the predicted trajectories are close.
-- **Measurement under load** (option, off): when a climb is decided outside a recovery, the controller stops first on the lowest unmeasured speed predicted to make progress (its slope at the current error plus the disturbance bias is positive). It lengthens the climb by about a dead time; it is the only way to measure how a speed's output grows with the error.
 
 ### Phase Detection
 

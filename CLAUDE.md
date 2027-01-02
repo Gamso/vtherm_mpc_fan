@@ -120,7 +120,7 @@ Tests that need a real Home Assistant core (setup/unload, services, flows) reque
 - `PROFILE_RETENTION_SAMPLES = 40` — newest samples kept per profile regardless of age, so rare speeds accumulate across 7-day windows
 - `MIN_SAMPLES_LEARNING = 120` — global readiness; sized to what the window can hold (the old 240 was unreachable on real hardware)
 - `LEARNING_HOLD_EXTRA_MINUTES` (mpc_controller.py) and `MPCController.out_of_band_error` (deadband + half a sensor step) — the exploration guards: hold an unmeasured current speed until it can be sampled; never climb past an unmeasured, viable-looking rung — both only while the room is within the band (comfort first), and the climb rule also yields to the escalation guard
-- `PROBE_INTERVAL_HOURS`, `PROBE_MAX_BIAS` (mpc_controller.py) — the opportunistic downward probe (`CONF_EXPLORATION_PROBE`, on by default): one rank down to an unmeasured speed while the room holds; `INFO_BONUS` (`CONF_EXPLORATION_UCB`) and the measurement under load (`CONF_EXPLORATION_UNDER_LOAD`) are off by default
+- `PROBE_INTERVAL_HOURS`, `PROBE_MAX_BIAS` (mpc_controller.py) — the opportunistic downward probe (`CONF_EXPLORATION_PROBE`, on by default): one rank down to an unmeasured speed while the room holds; `INFO_BONUS` (`CONF_EXPLORATION_UCB`) is off by default
 
 ## Important Constraints
 

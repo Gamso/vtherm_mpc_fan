@@ -43,7 +43,7 @@ When MPC status is actionable (`Ready`, `Setpoint boost`, `Setpoint drop`, `Over
 8. Simulate ALL fan modes over the horizon (dead time + 60 min); all of them follow the observed slope during the dead time
 9. Select best by lowest cost (eligibility: climb guard, multi-rank step-down guard; overshoot → lowest eligible)
 10. Apply guards: min-interval hold (confirmed escalation bypasses upward), hysteresis, step-down hold
-11. Exploration: measurement under load (option), downward probe (default on); cold start → step law
+11. Exploration: downward probe (default on); cold start → step law
 12. Build and return payload
 ```
 
@@ -141,7 +141,7 @@ State tracking is instance attributes on `MpcFanFeatureManager`, not a closure d
 | Simulation model | `_simulate_mode()` inner loop |
 | Confidence | `_compute_confidence()` |
 | Monotone constraint | `build_monotone_slopes()`, `_separate()` |
-| Exploration | `_probe_candidate()`, the S3 block in `evaluate()`, `INFO_BONUS` |
+| Exploration | `_probe_candidate()`, `INFO_BONUS` |
 | Cold start | `_step_law_fan()` |
 | Profile fit | `thermal_learning.py` → `_compute_mode_fit()`, `ProfileFit` |
 | Learning collection | `manager.py` → `_async_run_cycle()`, `_is_duplicate_slope()`, `_sample_dwell_minutes()`, `_detect_response()` |

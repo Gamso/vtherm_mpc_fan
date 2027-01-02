@@ -17,7 +17,6 @@ from .const import (
     CONF_DEFROST_ENTITY,
     CONF_EXPLORATION_PROBE,
     CONF_EXPLORATION_UCB,
-    CONF_EXPLORATION_UNDER_LOAD,
     CONF_FAN_MODE_ORDER,
     CONF_THOMPSON_SAMPLING,
     CONF_FIXED_FAN_HVAC_MODES,
@@ -28,7 +27,6 @@ from .const import (
     DEFAULT_DEADBAND,
     DEFAULT_EXPLORATION_PROBE,
     DEFAULT_EXPLORATION_UCB,
-    DEFAULT_EXPLORATION_UNDER_LOAD,
     DEFAULT_MIN_INTERVAL,
     DEFAULT_THOMPSON_SAMPLING,
     DOMAIN,
@@ -215,10 +213,6 @@ def _settings_schema(defaults: dict[str, Any]) -> dict:
         vol.Optional(
             CONF_EXPLORATION_UCB,
             default=defaults.get(CONF_EXPLORATION_UCB, DEFAULT_EXPLORATION_UCB),
-        ): selector.BooleanSelector(),
-        vol.Optional(
-            CONF_EXPLORATION_UNDER_LOAD,
-            default=defaults.get(CONF_EXPLORATION_UNDER_LOAD, DEFAULT_EXPLORATION_UNDER_LOAD),
         ): selector.BooleanSelector(),
         vol.Optional(
             CONF_THOMPSON_SAMPLING,

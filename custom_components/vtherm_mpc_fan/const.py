@@ -19,11 +19,9 @@ CONF_FAN_MODE_ORDER = "fan_mode_order"  # explicit weakest-to-strongest order, o
 CONF_FIXED_FAN_HVAC_MODES = "fixed_fan_hvac_modes"  # HVAC modes (other than heat/cool) in which the fan is pinned to a fixed speed
 CONF_FIXED_FAN_SPEED = "fixed_fan_speed"  # the speed pinned in CONF_FIXED_FAN_HVAC_MODES
 # Exploration strategies (see mpc_controller.py). The opportunistic downward
-# probe is on by default; the information bonus and the measurement under load
-# are opt-in.
+# probe is on by default; the information bonus is opt-in.
 CONF_EXPLORATION_PROBE = "exploration_probe"
 CONF_EXPLORATION_UCB = "exploration_ucb"
-CONF_EXPLORATION_UNDER_LOAD = "exploration_under_load"
 CONF_THOMPSON_SAMPLING = "thompson_sampling"
 
 # Feature-manager identity registered with the VTherm API.
@@ -68,7 +66,6 @@ DEFAULT_MIN_INTERVAL = 10
 DEFAULT_DATA_COLLECTION = True
 DEFAULT_EXPLORATION_PROBE = True
 DEFAULT_EXPLORATION_UCB = False
-DEFAULT_EXPLORATION_UNDER_LOAD = False
 DEFAULT_THOMPSON_SAMPLING = False
 
 # Fallback control-cycle length, used only until the runtime reports its own

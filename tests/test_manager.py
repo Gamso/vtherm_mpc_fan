@@ -1072,13 +1072,11 @@ async def test_exploration_options_reach_the_controller() -> None:
     default = await _build_manager()
     assert default.mpc._exploration_probe is True  # noqa: SLF001
     assert default.mpc._exploration_ucb is False  # noqa: SLF001
-    assert default.mpc._exploration_under_load is False  # noqa: SLF001
     assert default.mpc._thompson_sampling is False  # noqa: SLF001
 
-    opted = await _build_manager(exploration_probe=False, exploration_ucb=True, exploration_under_load=True, thompson_sampling=True)
+    opted = await _build_manager(exploration_probe=False, exploration_ucb=True, thompson_sampling=True)
     assert opted.mpc._exploration_probe is False  # noqa: SLF001
     assert opted.mpc._exploration_ucb is True  # noqa: SLF001
-    assert opted.mpc._exploration_under_load is True  # noqa: SLF001
     assert opted.mpc._thompson_sampling is True  # noqa: SLF001
 
 
