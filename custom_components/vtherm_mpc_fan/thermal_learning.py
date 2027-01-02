@@ -497,7 +497,6 @@ class ThermalLearning:
         delta2 = abs_slope - self._slope_mean
         self._slope_m2 += delta * delta2
         self._slope_max = max(self._slope_max, abs_slope)
-        _LOGGER.debug("Learning: Updated stats (count=%d, mean=%.3f, max=%.3f)", self._slope_count, self._slope_mean, self._slope_max)
 
     def add_response_event(self, minutes_to_response: float, hvac_mode: str = "unknown"):
         """Record time until slope changed significantly after fan change."""
