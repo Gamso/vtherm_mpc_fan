@@ -18,5 +18,5 @@
   "loggers": [
     "custom_components.vtherm_mpc_fan"
   ],
-  "version": "1.4.0"
+  "version": "1.4.1"
 }
