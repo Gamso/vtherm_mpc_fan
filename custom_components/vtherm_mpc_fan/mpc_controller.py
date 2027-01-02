@@ -202,12 +202,6 @@ INFO_BONUS = 1.0
 # learned profile's representative slope is drawn from N(value, slope_sigma^2)
 # before the ladder is made monotone, so a poorly known speed is sometimes
 # credited with what it might do and gets tried, without any explicit rule.
-#
-# S3, measurement under load (off by default, option exploration_under_load):
-# when a climb is decided outside a recovery, stop at the lowest unmeasured rung
-# on the way that is predicted to make progress (its slope at the current error
-# plus the bias is positive). Lengthens the recovery by about a dead time; the
-# only way to measure a speed's gain is under load.
 
 # --- Hold-equilibrium (economic) mode -------------------------------------
 # When enabled, near the setpoint the controller matches fan output to the
@@ -394,7 +388,6 @@ class MPCController:
         cycle_minutes: int = DEFAULT_CYCLE_MINUTES,
         exploration_probe: bool = True,
         exploration_ucb: bool = False,
-        exploration_under_load: bool = False,
         thompson_sampling: bool = False,
         rng: random.Random | None = None,
     ) -> None:
@@ -403,7 +396,6 @@ class MPCController:
         self._rng = rng or random.Random()
         self._exploration_probe = exploration_probe
         self._exploration_ucb = exploration_ucb
-        self._exploration_under_load = exploration_under_load
         # (fan_mode, hvac_mode) of the downward probe in progress, if any.
         self._active_probe: tuple[str, str] | None = None
         self._deadband = deadband
@@ -721,7 +713,7 @@ class MPCController:
         3. :meth:`_simulate_candidates` -- every speed over the horizon;
         4. :meth:`_apply_rank_guards` -- which moves the ladder allows;
         5. :meth:`_apply_change_gates` -- min interval, hysteresis, step-down hold;
-        6. :meth:`_apply_exploration` -- measurement under load, probe;
+        6. :meth:`_apply_exploration` -- the downward probe;
         7. :meth:`_apply_cold_start` -- the step law while nothing is learned;
         8. :meth:`_decision_payload` -- status, reason, payload.
         """
@@ -1186,23 +1178,9 @@ class MPCController:
             selection.best = selection.current
 
     def _apply_exploration(self, cycle: _Cycle, selection: _Selection) -> None:
-        """Measure an unmeasured rung on the way up (S3), or probe one rank down (S1)."""
+        """Probe one rank down (S1)."""
         fan_modes = cycle.fan_modes
         hvac_mode = cycle.hvac_mode
-        best_index = fan_modes.index(selection.best.fan_mode)
-        # A climb that is not a recovery (escalation, > MULTI_RANK_JUMP_ERROR, overshoot).
-        ordinary_climb = (
-            selection.change_allowed and best_index > cycle.current_index and not (cycle.escalation or selection.overshoot or cycle.current_error > MULTI_RANK_JUMP_ERROR)
-        )
-        if self._exploration_under_load and ordinary_climb:
-            for rung in fan_modes[cycle.current_index + 1 : best_index]:
-                rung_slope, rung_known = selection.slopes[rung]
-                rung_progress = self._gap_slope(rung_slope, *self._gap_shape(rung, hvac_mode, rung_known), cycle.current_error)
-                if self._learning.has_measured_profile(rung, hvac_mode) or rung_progress + self._disturbance_bias <= 0:
-                    continue
-                selection.best = next(sim for sim in selection.simulations if sim.fan_mode == rung)
-                selection.exploration_note = f"Measuring {rung} under load on the way to {fan_modes[best_index]}"
-                break
         if (
             self._exploration_probe
             and selection.change_allowed

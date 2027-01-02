@@ -2151,33 +2151,6 @@ def test_the_information_bonus_favours_a_poorly_measured_speed_when_enabled() ->
     assert run(True)["mpc_fan_mode"] == "low"
 
 
-def test_a_climb_stops_on_the_lowest_unmeasured_rung_when_measuring_under_load() -> None:
-    """S3: a climb lands first on an unmeasured rung predicted to make progress under load.
-
-    medium is seeded at -0.1 degC/h, so the climb guard (which only protects
-    rungs that look viable on their own) lets low -> high skip it. With a +0.2
-    degC/h disturbance helping, medium would make progress: measuring it under
-    load is the only way to learn its gain.
-    """
-    fan_modes = ["low", "medium", "high", "superhigh"]
-    learning = ThermalLearning()
-    for _ in range(12):
-        learning.add_slope_sample("low", -0.3, 0.5, "heat", dwell_minutes=10.0)
-        learning.add_slope_sample("high", 1.2, 0.5, "heat", dwell_minutes=10.0)
-        learning.add_slope_sample("superhigh", 1.6, 0.5, "heat", dwell_minutes=10.0)
-    learning.set_mode_effective_slope("medium", "heat", -0.1)
-
-    def run(under_load: bool) -> dict:
-        mpc = MPCController(learning=learning, deadband=0.2, min_interval=10, fan_modes=fan_modes, exploration_probe=False, exploration_under_load=under_load)
-        mpc._disturbance_bias = 0.2  # noqa: SLF001
-        return mpc.evaluate(current_temp=19.3, target_temp=20.0, vtherm_slope=-0.1, hvac_mode="heat", current_fan="low", minutes_since_change=60.0)
-
-    off, on = run(False), run(True)
-    assert fan_modes.index(off["mpc_fan_mode"]) > 1, off["mpc_reason"]
-    assert on["mpc_fan_mode"] == "medium", on["mpc_reason"]
-    assert "under load" in on["mpc_reason"]
-
-
 def test_the_learning_gate_caps_a_long_dead_time() -> None:
     """A 30-minute learned dead time sets the horizon, but the phase and hold use 15."""
     learning = ThermalLearning()
