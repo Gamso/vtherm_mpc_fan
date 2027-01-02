@@ -624,6 +624,35 @@ async def test_an_external_fan_change_restarts_the_dead_time() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_new_regime_teaches_no_disturbance_bias_before_it_is_established() -> None:
+    """After a restart or a mode entry the MPC waits like the learner does.
+
+    Neither resets the clock of the last fan change (unknown after a restart,
+    hours old when the unit is switched on), so the MPC took the regime for
+    ESTABLISHED at once and read VTherm's transient slope as an external gain.
+    """
+    runtime = _make_runtime(vtherm_hvac_mode="heat", current_temperature=20.0, target_temperature=20.0, regulated_target_temperature=20.0, last_temperature_slope=1.3)
+    manager = await _build_manager(runtime, hass=_hass_with_auto_fan("vtherm-uid"))
+    for fan, slope in zip(FAN_MODES, (0.1, 0.3, 0.6, 1.0, 1.5)):
+        manager.learning.set_mode_effective_slope(fan, "heat", slope)
+    mpc = manager.mpc
+
+    await manager.refresh_state()  # the first cycle after a restart
+    assert mpc._disturbance_bias == 0.0  # noqa: SLF001
+
+    manager._regime_start -= 60 * 60  # noqa: SLF001  an hour later the regime is established
+    await manager.refresh_state()
+    assert mpc._disturbance_bias > 0.0  # noqa: SLF001
+
+    runtime.vtherm_hvac_mode = "off"
+    await manager.refresh_state()
+    mpc._disturbance_bias = 0.0  # noqa: SLF001
+    runtime.vtherm_hvac_mode = "heat"
+    await manager.refresh_state()  # switched on again, same fan speed
+    assert mpc._disturbance_bias == 0.0  # noqa: SLF001
+
+
+@pytest.mark.asyncio
 async def test_the_dead_time_is_the_first_sensor_step_in_the_expected_direction() -> None:
     """One fan change, one response event, measured on the temperature.
 

@@ -673,6 +673,7 @@ class MPCController:
         is_defrost_active: bool = False,
         is_hvac_idle: bool = False,
         minutes_since_change: float = 0.0,
+        minutes_in_regime: float | None = None,
         user_target_temp: float | None = None,
         now: float | None = None,
     ) -> dict:
@@ -680,6 +681,11 @@ class MPCController:
 
         ``now`` (epoch seconds) is the time of this call; the feature manager
         passes it, see _observe_reading for why.
+
+        ``minutes_in_regime`` is the time since the thermal regime started: the
+        last fan change, the manager's first cycle or the entry into the HVAC
+        mode, whichever is latest. It sets the phase; the change interval keeps
+        counting from the fan change. None: the fan change is the only start known.
 
         ``target_temp`` is the setpoint VTherm sends to the underlying (its
         ``regulated_target_temperature``) and ``user_target_temp`` the user's own
@@ -749,6 +755,7 @@ class MPCController:
             fan_modes=fan_modes,
             current_fan=current_fan,
             minutes_since_change=minutes_since_change,
+            minutes_in_regime=minutes_since_change if minutes_in_regime is None else minutes_in_regime,
             is_window_open=is_window_open,
             is_defrost_active=is_defrost_active,
             is_hvac_idle=is_hvac_idle,
@@ -795,6 +802,7 @@ class MPCController:
         fan_modes: list[str],
         current_fan: str | None,
         minutes_since_change: float,
+        minutes_in_regime: float,
         is_window_open: bool,
         is_defrost_active: bool,
         is_hvac_idle: bool,
@@ -852,7 +860,7 @@ class MPCController:
         )
         if learning_hold:
             effective_min_interval = max(effective_min_interval, learning_hold_minutes)
-        phase = self.detect_phase(minutes_since_change, gate_dead_time)
+        phase = self.detect_phase(minutes_in_regime, gate_dead_time)
         monotone_slopes = self.build_monotone_slopes(
             fan_modes,
             hvac_mode,
