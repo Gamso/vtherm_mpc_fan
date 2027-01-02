@@ -872,6 +872,7 @@ class MpcFanFeatureManager:
             is_defrost_active=is_defrost_active,
             is_hvac_idle=is_hvac_idle,
             minutes_since_change=minutes_since_change,
+            minutes_in_regime=minutes_in_regime,
             user_target_temp=inputs.user_target_temp,
             now=now,
         )
